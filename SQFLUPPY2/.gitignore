@@ -1,0 +1,9 @@
+.vs/
+bin/
+obj/
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo

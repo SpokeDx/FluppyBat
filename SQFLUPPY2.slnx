@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="SQFLUPPY2.Domain/SQFLUPPY2.Domain.csproj" />
+  <Project Path="SQFLUPPY2.Infrastructure/SQFLUPPY2.Infrastructure.csproj" />
+  <Project Path="SQFLUPPY2/SQFLUPPY2.csproj" />
+  <Project Path="SQFLUPPY2.Front/SQFLUPPY2.Front.csproj" />
+  <Project Path="SQFLUPPY2.Tests/SQFLUPPY2.Tests.csproj" />
+</Solution>

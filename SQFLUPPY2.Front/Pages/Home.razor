@@ -1,0 +1,248 @@
+@page "/"
+@inject LobbyApiClient Api
+
+<PageTitle>FluppyBat — Панель управления лобби (Blazor)</PageTitle>
+
+<div class="flex flex-col gap-6">
+    @if (!string.IsNullOrEmpty(StatusMessage))
+    {
+        <div class="bg-slate-900 border border-amber-500/40 text-amber-300 px-4 py-3 rounded-xl text-sm font-semibold">
+            @StatusMessage
+        </div>
+    }
+
+    <!-- READ (поиск по коду) & READ ALL (обновить список) -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-xl font-bold text-amber-400">Список игровых лобби (Read)</h2>
+            <div class="flex items-center gap-2">
+                <input @bind="SearchCode" maxlength="6" placeholder="Код (ABC123)"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm uppercase" />
+                <button @onclick="FindByCodeAsync"
+                        class="bg-sky-600 hover:bg-sky-500 px-3.5 py-1.5 rounded-lg text-sm font-bold">
+                    Найти по коду (GET)
+                </button>
+                <input @bind="SearchName" placeholder="Название лобби"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+                <button @onclick="FindByNameAsync"
+                        class="bg-sky-600 hover:bg-sky-500 px-3.5 py-1.5 rounded-lg text-sm font-bold">
+                    Найти по названию (GET)
+                </button>
+                <button @onclick="LoadLobbiesAsync"
+                        class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3.5 py-1.5 rounded-lg text-sm font-bold">
+                    Обновить список (GET)
+                </button>
+            </div>
+        </div>
+
+        @if (IsLoading)
+        {
+            <p class="text-slate-400 text-sm">Динамическая загрузка данных из API...</p>
+        }
+        else if (Lobbies.Count == 0)
+        {
+            <p class="text-slate-400 text-sm">Сохранённых лобби пока нет. Создайте первое ниже.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400">
+                            <th class="py-2 px-3">Код</th>
+                            <th class="py-2 px-3">Название</th>
+                            <th class="py-2 px-3">Хост</th>
+                            <th class="py-2 px-3">Сложность / Биом</th>
+                            <th class="py-2 px-3 text-right">Действия (Update / Delete)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Lobbies)
+                        {
+                            <tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+                                <td class="py-2.5 px-3 font-mono font-bold text-emerald-400">@item.Code</td>
+                                <td class="py-2.5 px-3 font-semibold">@item.Name</td>
+                                <td class="py-2.5 px-3 text-slate-300">@item.HostNickname</td>
+                                <td class="py-2.5 px-3 text-slate-400">
+                                    @item.Settings.Difficulty · @item.Settings.BiomeMode (@item.Settings.BiomeIndex)
+                                </td>
+                                <td class="py-2.5 px-3 text-right flex justify-end gap-2">
+                                    <button @onclick="() => SelectForEdit(item)"
+                                            class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1 rounded-lg text-xs font-bold">
+                                        Изменить (PUT)
+                                    </button>
+                                    <button @onclick="() => DeleteLobbyAsync(item.Code)"
+                                            class="bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded-lg text-xs font-bold">
+                                        Удалить (DELETE)
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- CREATE -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-3">
+            <h2 class="text-lg font-bold text-emerald-400">Создать новое лобби (Create — POST)</h2>
+            <input @bind="CreateForm.Name" placeholder="Название лобби (3–32 символа)"
+                   class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input @bind="CreateForm.HostNickname" placeholder="Никнейм хоста"
+                   class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input @bind="CreateForm.Password" type="password" placeholder="Пароль (необязательно)"
+                   class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+                <select @bind="CreateForm.Difficulty" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="easy">Легко (easy)</option>
+                    <option value="normal">Норм (normal)</option>
+                    <option value="hard">Сложно (hard)</option>
+                </select>
+                <select @bind="CreateForm.BiomeMode" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="auto">Авто-биом</option>
+                    <option value="fixed">Фиксированный</option>
+                </select>
+            </div>
+            <button @onclick="CreateLobbyAsync"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-bold text-sm mt-1">
+                Создать лобби (POST)
+            </button>
+        </section>
+
+        <!-- UPDATE -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-3">
+            <h2 class="text-lg font-bold text-amber-400">Редактировать лобби (Update — PUT)</h2>
+            <input @bind="EditCode" placeholder="Код редактируемого лобби"
+                   class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm uppercase font-mono" />
+            <input @bind="EditForm.Name" placeholder="Новое название лобби"
+                   class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <div class="grid grid-cols-3 gap-2">
+                <select @bind="EditForm.Difficulty" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="easy">easy</option>
+                    <option value="normal">normal</option>
+                    <option value="hard">hard</option>
+                </select>
+                <select @bind="EditForm.BiomeMode" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="auto">auto</option>
+                    <option value="fixed">fixed</option>
+                </select>
+                <input @bind="EditForm.BiomeIndex" type="number" min="0" max="9"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <button @onclick="UpdateLobbyAsync"
+                    class="bg-amber-500 hover:bg-amber-400 text-slate-950 py-2.5 rounded-xl font-bold text-sm mt-1">
+                Сохранить изменения (PUT)
+            </button>
+        </section>
+    </div>
+</div>
+
+@code {
+    private List<LobbyDto> Lobbies { get; set; } = [];
+    private CreateLobbyForm CreateForm { get; set; } = new();
+    private UpdateLobbyForm EditForm { get; set; } = new();
+    private string EditCode { get; set; } = "";
+    private string SearchCode { get; set; } = "";
+    private string SearchName { get; set; } = "";
+    private string StatusMessage { get; set; } = "";
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync() => await LoadLobbiesAsync();
+
+    private async Task LoadLobbiesAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            Lobbies = await Api.GetAllAsync();
+        }
+        catch
+        {
+            StatusMessage = "Не удалось подключиться к серверу API (проверьте, что SQFLUPPY2 запущен).";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task FindByCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SearchCode)) return;
+        var found = await Api.GetByCodeAsync(SearchCode.Trim());
+        if (found is null)
+        {
+            StatusMessage = $"Лобби с кодом «{SearchCode.ToUpperInvariant()}» не найдено.";
+            return;
+        }
+
+        Lobbies = [found];
+        StatusMessage = $"Найдено лобби: {found.Name} ({found.Code}).";
+    }
+
+    private async Task FindByNameAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SearchName)) return;
+        var found = await Api.GetByNameAsync(SearchName.Trim());
+        if (found is null)
+        {
+            StatusMessage = $"Лобби с названием «{SearchName.Trim()}» не найдено.";
+            return;
+        }
+
+        Lobbies = [found];
+        StatusMessage = $"Найдено лобби: {found.Name} ({found.Code}).";
+    }
+
+    private async Task CreateLobbyAsync()
+    {
+        var created = await Api.CreateAsync(CreateForm);
+        if (created is null)
+        {
+            StatusMessage = "Ошибка создания лобби. Проверьте длину названия (3–32) и ник хоста.";
+            return;
+        }
+
+        StatusMessage = $"Лобби «{created.Name}» создано! Код: {created.Code}.";
+        CreateForm = new();
+        await LoadLobbiesAsync();
+    }
+
+    private void SelectForEdit(LobbyDto item)
+    {
+        EditCode = item.Code;
+        EditForm = new UpdateLobbyForm
+        {
+            Name = item.Name,
+            Difficulty = item.Settings.Difficulty,
+            BiomeMode = item.Settings.BiomeMode,
+            BiomeIndex = item.Settings.BiomeIndex
+        };
+        StatusMessage = $"Выбрано лобби {item.Code} для редактирования.";
+    }
+
+    private async Task UpdateLobbyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(EditCode)) return;
+        var updated = await Api.UpdateAsync(EditCode.Trim(), EditForm);
+        if (updated is null)
+        {
+            StatusMessage = "Не удалось обновить лобби (проверьте код и корректность полей).";
+            return;
+        }
+
+        StatusMessage = $"Лобби {updated.Code} успешно обновлено.";
+        await LoadLobbiesAsync();
+    }
+
+    private async Task DeleteLobbyAsync(string code)
+    {
+        bool ok = await Api.DeleteAsync(code);
+        StatusMessage = ok
+            ? $"Лобби {code} удалено из базы данных."
+            : $"Не удалось удалить лобби {code}.";
+        await LoadLobbiesAsync();
+    }
+}
